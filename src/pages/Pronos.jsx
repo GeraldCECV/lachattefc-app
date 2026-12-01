@@ -12,6 +12,20 @@ import { translateTeam } from '../utils/teamName'
 import { RESULT_COLORS } from '../utils/resultColors'
 import { matchsChronologiques } from '../utils/pronoMatchOrder'
 
+import Sentry from '../sentry'
+
+async function enregistrerProno(reference, data) {
+  try {
+    await setDoc(reference, data)
+  } catch (error) {
+    Sentry.captureMessage('Échec de validation des pronostics', {
+      level: 'error',
+      tags: { operation: 'validation_pronos', firebase_code: error?.code || 'inconnu' },
+    })
+    throw error
+  }
+}
+
 function PronosContent({ refreshKey = 0 }) {
   const { profil, user } = useUser()
   const [journee, setJournee] = useState(null)
@@ -287,7 +301,7 @@ function PronosContent({ refreshKey = 0 }) {
         dcMatch: null,
         dcChoices: null,
       }
-      await setDoc(doc(db,'journees',journee.id,'pronos',user.uid), data)
+      await enregistrerProno(doc(db,'journees',journee.id,'pronos',user.uid), data)
 
       setExistingProno(data)
       setSaved(true)
@@ -379,7 +393,7 @@ function PronosContent({ refreshKey = 0 }) {
           matchesMultiplex: scores.map(s => `${s.h}-${s.a}`),
           type: 'multiplex',
         }
-        await setDoc(doc(db,'journees',journee.id,'pronos',user.uid), data)
+        await enregistrerProno(doc(db,'journees',journee.id,'pronos',user.uid), data)
         setExistingProno(data)
         setSaved(true)
         celebrer()
@@ -449,7 +463,7 @@ function PronosContent({ refreshKey = 0 }) {
           matchesBoxing: scores.map(s => `${s.h}-${s.a}`),
           type: 'boxing-day',
         }
-        await setDoc(doc(db,'journees',journee.id,'pronos',user.uid), data)
+        await enregistrerProno(doc(db,'journees',journee.id,'pronos',user.uid), data)
         setExistingProno(data)
         setSaved(true)
         celebrer()
