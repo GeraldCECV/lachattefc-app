@@ -1,0 +1,17 @@
+.live-duel {
+  margin: -12px 12px 12px;
+  padding: 9px 11px 5px;
+  border: 1px solid #aa8b567d;
+  border-radius: 12px;
+  background: linear-gradient(125deg, #302a20, #141e19 72%);
+}
+.live-duel-meta { display: flex; justify-content: space-between; gap: 8px; color: #e6c380; font-size: .73rem; font-weight: 800; }
+.live-duel h2 { margin: 3px 0 0; font-size: .88rem; line-height: 1.25; color: var(--tx); }
+.live-duel-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
+.live-duel-picks, .live-duel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.live-duel-picks span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--tx2); font-size: .7rem; }
+.live-duel-picks strong { color: var(--tx); }
+.live-duel-actions button { min-height: 44px; padding: 0 3px; border: 0; background: none; color: #e6c380; font: inherit; font-size: .72rem; font-weight: 750; cursor: pointer; }
+.live-duel.has-goal { border-color: #e6c380; animation: live-duel-goal .65s ease-out; }
+@keyframes live-duel-goal { from { box-shadow: 0 0 24px #e6c38077; } to { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .live-duel.has-goal { animation: none; } }

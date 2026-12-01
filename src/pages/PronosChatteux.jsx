@@ -9,6 +9,8 @@ const formatPoints = points => points > 0 ? `+${points}` : points < 0 ? `−${Ma
 import { useUser } from '../App'
 import TeamLogo from '../components/TeamLogo'
 import JerseyAvatar from '../components/JerseyAvatar'
+import LiveDuel from '../components/LiveDuel'
+import { scenariosLive } from '../utils/liveDuel'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { GAINS_BOXING_DAY, GAINS_JOURNEE } from '../firebase/constants'
 import { LIVE_ORDER, trierMatchsLive } from '../utils/liveMatchOrder'
@@ -48,6 +50,7 @@ function PronosChatteuxContent({ active = true }) {
       return 'detail'
     }
   })
+  const cartesMatchs = useRef({})
   const debutTirer = useRef(null)
   const distanceTireeRef = useRef(0)
 
@@ -333,10 +336,10 @@ function PronosChatteuxContent({ active = true }) {
     return prono.val === issue ? 'correct' : 'wrong'
   }
 
-  const getPtsMatch = (uid, key, isScorer) => {
+  const getPtsMatch = (uid, key, isScorer, score = journee.resultats?.[key]) => {
     if (journee.statut !== 'resultats' && journee.statut !== 'fermee' && !deadlinePassed) return null
     const prono = getProno(uid, key)
-    const res = journee.resultats?.[key]
+    const res = score
     if (!prono || !res) return null
     if (res.neutralise === true) {
       return res.malusCitrouille === true && pronos[uid]?.citrouilleMauditeMatch === key ? -1 : 0
@@ -567,7 +570,7 @@ function PronosChatteuxContent({ active = true }) {
     })
 
     return (
-      <div key={match.key} style={{ overflow:'hidden', borderRadius:16, background:'var(--bg2)', border:`1px solid ${estScorer ? 'rgba(255,215,0,.52)' : 'var(--bd)'}`, boxShadow:estScorer ? '0 0 18px rgba(255,215,0,.10)' : '0 8px 20px rgba(0,0,0,.18)' }}>
+      <div key={match.key} ref={element => { cartesMatchs.current[match.key] = element }} style={{ overflow:'hidden', borderRadius:16, background:'var(--bg2)', border:`1px solid ${estScorer ? 'rgba(255,215,0,.52)' : 'var(--bd)'}`, boxShadow:estScorer ? '0 0 18px rgba(255,215,0,.10)' : '0 8px 20px rgba(0,0,0,.18)' }}>
         <div style={{ padding:'11px 12px 10px', display:'grid', gridTemplateColumns:'minmax(0,1fr) auto minmax(0,1fr)', alignItems:'center', gap:7, borderBottom:'1px solid var(--bd)', background:estScorer ? 'linear-gradient(135deg, rgba(255,215,0,.08), rgba(255,255,255,.02))' : 'rgba(255,255,255,.025)' }}>
           <div style={{ minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', gap:4, textAlign:'center' }}>
             <TeamLogo name={match.dom} size={27} />
@@ -720,6 +723,15 @@ function PronosChatteuxContent({ active = true }) {
   })
   const maSituation = classementProvisoire.find(joueur => joueur.id === profil?.id)
   const rangLibelle = maSituation?.rang === 1 ? '1er' : maSituation ? `${maSituation.rang}e` : '—'
+  const scenarios = active && journee.statut !== 'resultats' && pronos[profil?.id]
+    ? scenariosLive({
+      matchs: matchBlocks,
+      resultats: journee.resultats,
+      classement: classementProvisoire,
+      moi: maSituation,
+      pointsMatch: getPtsMatch,
+    })
+    : [];
   const resumeMatchs = [
     nbLive > 0 ? { texte:`🔴 ${nbLive} match${nbLive > 1 ? 's' : ''} en live`, couleur:'#FF4444' } : null,
     nbPause > 0 ? { texte:`🟠 ${nbPause} match${nbPause > 1 ? 's' : ''} en pause`, couleur:'var(--a)' } : null,
@@ -833,6 +845,17 @@ function PronosChatteuxContent({ active = true }) {
             </div>
           )}
         </div>
+      )}
+
+      {active && journee.statut !== 'resultats' && maSituation && pronos[profil?.id] && (
+        <LiveDuel
+          key={journee.id}
+          scenarios={scenarios}
+          resultats={journee.resultats}
+          moi={maSituation}
+          getProno={getProno}
+          onVoirMatch={key => cartesMatchs.current[key]?.scrollIntoView({ block: 'start' })}
+        />
       )}
 
       {erreur && (
@@ -976,7 +999,7 @@ function PronosChatteuxContent({ active = true }) {
           }
 
           return (
-            <div key={match.key} style={{
+            <div key={match.key} ref={element => { cartesMatchs.current[match.key] = element }} style={{
               borderRadius:'var(--R)',
               border: `${estMatchScorer ? '2px solid rgba(255,215,0,.78)' : `1px solid ${match.isEuro ? 'rgba(251,146,60,.15)' : 'var(--bd)'}`}`,
               boxShadow:estMatchScorer ? '0 0 25px rgba(255,215,0,.18), inset 0 0 20px rgba(255,215,0,.035)' : undefined,
