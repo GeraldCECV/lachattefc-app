@@ -4,60 +4,96 @@ import { translateTeam } from '../utils/teamName';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function messageFor(item, previous) {
-  if (!previous) return 'Le début de l’histoire';
-  const places = previous.rang - item.rang;
-  if (places >= 3) return `Remontée spectaculaire · +${places} places`;
-  if (places > 0) return `La progression continue · +${places} place${places > 1 ? 's' : ''}`;
-  if (places < 0) return `Un week-end difficile · ${places} place${places < -1 ? 's' : ''}`;
-  if (item.gainJournee > 0) return `Dans les gains · +${item.gainJournee.toFixed(2).replace('.', ',')} €`;
-  return 'Il conserve sa position';
-}
-
 export default function SeasonStory({ data, player, club, onClose }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [intro, setIntro] = useState(true);
+  const [recap, setRecap] = useState(false);
+  const [detail, setDetail] = useState(false);
   const [impact, setImpact] = useState(0);
   const runRef = useRef(0);
   const firstName = player?.nom?.split(' ')[0] || player?.initiales || 'Joueur';
   const current = data[index] || data[0];
   const previous = data[Math.max(0, index - 1)];
-  const maxRank = Math.max(16, ...data.map(item => item.rang || 1));
+  const faitsMarquants = useMemo(() => data.reduce((bilan, item, i) => {
+    if (i === 0 || item.pointsJournee > bilan.meilleureJournee.pointsJournee) {
+      bilan.meilleureJournee = item;
+    }
+    if (item.rang > 0 && (!bilan.meilleurRang || item.rang < bilan.meilleurRang.rang)) {
+      bilan.meilleurRang = item;
+    }
+    const precedent = data[i - 1];
+    const places = precedent?.rang > 0 && item.rang > 0 ? precedent.rang - item.rang : 0;
+    if (places > bilan.remontee.places) bilan.remontee = { places, numero: item.numero };
+    return bilan;
+  }, { meilleureJournee: null, meilleurRang: null, remontee: { places: 0 } }), [data]);
+  const dernier = data.at(-1);
+  const scenes = useMemo(() => {
+    if (!data.length) return [];
+    const selection = new Map([[0, 'Le coup d’envoi']]);
+    const meilleure = data.indexOf(faitsMarquants.meilleureJournee);
+    if (meilleure >= 0) selection.set(meilleure, 'Ta meilleure journée');
+    const remontee = data.findIndex(item => item.numero === faitsMarquants.remontee.numero);
+    if (remontee >= 0) selection.set(remontee, 'Ta plus forte remontée');
+    if (!selection.has(data.length - 1)) selection.set(data.length - 1, 'Aujourd’hui');
+    return [...selection].sort(([a], [b]) => a - b);
+  }, [data, faitsMarquants]);
+  const scene = scenes.findIndex(([i]) => i === index);
+  const mouvement = index > 0 && previous?.rang && current?.rang ? previous.rang - current.rang : 0;
+  const formatRang = rang => rang === 1 ? '1er' : rang ? `${rang}e` : '—';
 
-  const points = useMemo(() => data.map((item, i) => ({
-    x: data.length === 1 ? 50 : 5 + (i * 90) / (data.length - 1),
-    y: 8 + (((item.rang || maxRank) - 1) * 82) / Math.max(1, maxRank - 1),
-  })), [data, maxRank]);
-  const path = points.slice(0, index + 1).map((point, i) => `${i ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
 
   useEffect(() => {
     if (!playing || !data.length) return undefined;
     const run = ++runRef.current;
     const play = async () => {
       setIntro(true);
+      setRecap(false);
       setIndex(0);
-      await wait(2300);
+      await wait(1350);
       if (run !== runRef.current) return;
       setIntro(false);
-      for (let i = 0; i < data.length; i += 1) {
+      for (const [i] of scenes) {
         if (run !== runRef.current) return;
         setIndex(i);
         setImpact(value => value + 1);
-        await wait(1400);
+        await wait(1750);
       }
-      if (run === runRef.current) setPlaying(false);
+      if (run === runRef.current) {
+        setRecap(true);
+        setPlaying(false);
+      }
     };
     play();
     return () => { runRef.current += 1; };
-  }, [playing, data.length]);
+  }, [playing, data, scenes]);
 
   if (!current) return null;
 
   const replay = () => {
     runRef.current += 1;
+    setDetail(false);
     setPlaying(false);
     requestAnimationFrame(() => setPlaying(true));
+  };
+  const afficherJournees = () => {
+    runRef.current += 1;
+    setPlaying(false);
+    setIntro(false);
+    setRecap(false);
+    setDetail(true);
+    setIndex(0);
+    setImpact(value => value + 1);
+  };
+  const changerJournee = delta => {
+    setIndex(i => Math.max(0, Math.min(data.length - 1, i + delta)));
+    setImpact(value => value + 1);
+  };
+  const afficherBilan = () => {
+    runRef.current += 1;
+    setPlaying(false);
+    setIntro(false);
+    setRecap(true);
   };
 
   return (
@@ -76,30 +112,83 @@ export default function SeasonStory({ data, player, club, onClose }) {
         .ss-brand{position:relative;z-index:2;color:#d9bd72;font-size:10px;font-weight:900;letter-spacing:.15em;text-transform:uppercase}.ss-copy{position:absolute;left:22px;bottom:22px;z-index:2;max-width:58%}.ss-copy small{color:#84938a;text-transform:uppercase;letter-spacing:.12em;font-size:9px;font-weight:900}.ss-copy h2{margin:5px 0 8px;font-size:27px;line-height:1}.ss-copy p{margin:0;color:#d9bd72;font-size:11px;font-weight:800}
         .ss-shirt{position:absolute;right:12px;bottom:5px;z-index:2;animation:ss-float 3.2s ease-in-out infinite;filter:drop-shadow(0 17px 18px #000)}
         .ss-body{padding:18px 21px 16px;background:linear-gradient(rgba(14,31,21,.93),#050d09)}.ss-head{display:flex;justify-content:space-between;align-items:flex-start}.ss-kicker{color:#d9bd72;font-size:9px;font-weight:900;letter-spacing:.13em;text-transform:uppercase}.ss-rank{font-family:Impact,Haettenschweiler,sans-serif;font-size:66px;line-height:.88;animation:ss-impact .58s cubic-bezier(.15,.8,.2,1)}.ss-message{max-width:155px;margin-top:6px;color:#94d88d;font-size:12px;font-weight:900}.ss-j{padding:8px 10px;border:1px solid rgba(217,189,114,.25);border-radius:13px;color:#d9bd72;font-size:18px;font-weight:900;background:rgba(217,189,114,.07)}
-        .ss-chart{height:112px;margin-top:10px}.ss-chart svg{width:100%;height:100%;overflow:visible}.ss-grid{stroke:rgba(255,255,255,.07);stroke-dasharray:2 4}.ss-glow{fill:none;stroke:rgba(217,189,114,.16);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.ss-line{fill:none;stroke:#e6ca7a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(217,189,114,.55));transition:d .65s cubic-bezier(.2,.8,.2,1)}.ss-dot{fill:#f4dd90;stroke:#fff2bd;stroke-width:1.5;filter:drop-shadow(0 0 5px #d9bd72)}
         .ss-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px}.ss-stat{padding:10px 8px;border:1px solid rgba(255,255,255,.06);border-radius:13px;background:#0d1c13;animation:ss-card .55s cubic-bezier(.15,.8,.2,1) both}.ss-stat:nth-child(2){animation-delay:.05s}.ss-stat:nth-child(3){animation-delay:.1s}.ss-stat small{display:block;color:#748178;font-size:8px;text-transform:uppercase;white-space:nowrap}.ss-stat strong{display:block;margin-top:4px;font-size:16px}.ss-stat .gold{color:#d9bd72}
         .ss-controls{display:flex;gap:10px;align-items:center;padding:0 21px 18px}.ss-controls button{min-height:42px;padding:0 15px;border:1px solid #edd68c;border-radius:13px;background:linear-gradient(135deg,#ead181,#b88b3a);color:#0b110c;font-weight:900}.ss-track{height:5px;flex:1;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}.ss-fill{height:100%;background:linear-gradient(90deg,#b88b3a,#f1dc91);transition:width .7s cubic-bezier(.2,.8,.2,1)}.ss-count{color:#85938a;font-size:10px}.ss-live{padding:7px;text-align:center;color:#526158;font-size:8px;text-transform:uppercase;letter-spacing:.1em}
         @keyframes ss-grain{to{transform:translate(2%,-2%)}}@keyframes ss-shirt{0%{opacity:0;transform:scale(.5) translateY(35px) rotate(-8deg)}75%{transform:scale(1.08) translateY(-4px)}100%{opacity:1;transform:none}}@keyframes ss-rise{from{opacity:0;transform:translateY(18px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}@keyframes ss-float{50%{transform:translateY(-8px) rotate(-1.5deg)}}@keyframes ss-beam{to{transform:rotate(6deg) translateX(35px);opacity:.18}}@keyframes ss-impact{0%{opacity:0;transform:translateY(25px) scale(.72);filter:blur(8px)}70%{transform:translateY(-3px) scale(1.07)}100%{opacity:1;transform:none;filter:none}}@keyframes ss-card{from{opacity:0;transform:translateY(15px) rotateX(20deg)}to{opacity:1;transform:none}}
         @media(max-width:390px){.season-story-modal{padding:5px}.season-story{border-radius:21px}.ss-hero{height:220px}.ss-body{padding-left:17px;padding-right:17px}.ss-controls{padding-left:17px;padding-right:17px}.ss-rank{font-size:58px}}
         @media(prefers-reduced-motion:reduce){.season-story-modal *{animation:none!important;transition:none!important}}
+        .season-story{overflow-y:auto;max-height:min(820px,calc(100dvh - 24px))}
+        .ss-intro h2,.ss-recap h2{font-family:var(--D);text-transform:uppercase;letter-spacing:.035em}
+        .ss-intro h2{font-size:clamp(42px,11vw,64px)}
+        .ss-delta{display:inline-block;margin-top:8px;padding:3px 8px;border:1px solid currentColor;border-radius:20px;font-size:12px;font-weight:900;color:#a8e994}
+        .ss-delta.down{color:#ffa3a3}
+        .ss-recap{position:relative;padding:23px 20px 19px;background:radial-gradient(ellipse at 75% 0%,#694e243f,transparent 58%),#0a1610}
+        .ss-recap h2{font-size:38px;line-height:1;margin:7px 0 15px}
+        .ss-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}
+        .ss-fact{padding:9px 10px;border-left:2px solid #d9bd72;background:#ffffff09}
+        .ss-fact small{display:block;color:#a8b7ae;font-size:11px}
+        .ss-fact strong{font-size:17px}
+        .ss-controls .ss-skip{border-color:#d9bd7255;background:#0d1c13;color:#ecd68c}
+        .ss-controls button:disabled{opacity:.42;cursor:default}
+        .ss-mode{padding:0 21px 12px;text-align:center}
+        .ss-mode button{min-height:40px;padding:4px 12px;border:0;background:transparent;color:#ecd68c;font-weight:800;text-decoration:underline}
+        .ss-highlight{position:relative;overflow:hidden;padding:18px 20px 20px;background:radial-gradient(ellipse at 86% 30%,#3f553066,transparent 65%),#0a1610}
+        .ss-highlight h3{margin:5px 0 14px;font:400 clamp(29px,8vw,48px)/.95 var(--D);text-transform:uppercase;letter-spacing:.04em}
+        .ss-scoreline{display:flex;align-items:center;gap:12px}
+        .ss-scoreline .ss-rank{color:#f4dd90}
+        .ss-before{color:#b4c1b8;font:400 36px/1 var(--D)}
+        .ss-highlight-enter{animation:ss-impact .58s cubic-bezier(.15,.8,.2,1) both}
+        @media(max-height:700px){.ss-hero{height:170px}.ss-shirt{transform:scale(.8);transform-origin:bottom right;animation:none}}
       `}</style>
       <section className="season-story">
         <div className="ss-grain" />
         <button className="ss-close" type="button" onClick={onClose} aria-label="Fermer">×</button>
         <div className={`ss-intro ${intro ? '' : 'hidden'}`}>
-          <div><div className="ss-intro-shirt"><JerseyAvatar club={club} initials={player?.initiales} size={180} /></div><h2>{firstName}</h2><p>Le film de sa saison</p></div>
+          <div><div className="ss-intro-shirt"><JerseyAvatar club={club} initials={player?.initiales} size={160} /></div><h2>{firstName}</h2><p>Ta saison en accéléré</p></div>
         </div>
         <header className="ss-hero">
           <div className="ss-brand">La Chatte FC · Saison 26/27</div>
           <div className="ss-copy"><small>Progression du joueur</small><h2>{player?.nom}</h2><p>{translateTeam(club) || 'La Chatte FC'}</p></div>
           <div className="ss-shirt"><JerseyAvatar club={club} initials={player?.initiales} size={150} /></div>
         </header>
-        <main className="ss-body">
-          <div className="ss-head"><div><div className="ss-kicker">Après la journée {current.numero}</div><div className="ss-rank" key={`rank-${impact}`}>{current.rang ? `${current.rang}e` : '—'}</div><div className="ss-message">{messageFor(current, previous)}</div></div><div className="ss-j">J{current.numero}</div></div>
-          <div className="ss-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Courbe d'évolution du classement"><line className="ss-grid" x1="3" y1="10" x2="97" y2="10"/><line className="ss-grid" x1="3" y1="50" x2="97" y2="50"/><line className="ss-grid" x1="3" y1="90" x2="97" y2="90"/><path className="ss-glow" d={path}/><path className="ss-line" d={path}/>{points.slice(0,index+1).map((point,i)=><circle className="ss-dot" key={i} cx={point.x} cy={point.y} r={i===index?2.2:1.2}/>)}</svg></div>
+        {recap ? <main className="ss-recap">
+          <div className="ss-kicker">{data.length} journée{data.length > 1 ? 's' : ''} finalisée{data.length > 1 ? 's' : ''}</div>
+          <h2>Ton bilan de saison</h2>
+          <div className="ss-rank">{formatRang(dernier.rang)}</div>
+          <div className="ss-facts">
+            <div className="ss-fact"><small>Points cumulés</small><strong>{dernier.points} pts</strong></div>
+            <div className="ss-fact"><small>Gains cumulés</small><strong>{dernier.gain.toFixed(2).replace('.', ',')} €</strong></div>
+            <div className="ss-fact"><small>Meilleure journée</small><strong>J{faitsMarquants.meilleureJournee.numero} · {faitsMarquants.meilleureJournee.pointsJournee} pts</strong></div>
+            {faitsMarquants.remontee.places > 0
+              ? <div className="ss-fact"><small>Plus forte remontée</small><strong>J{faitsMarquants.remontee.numero} · +{faitsMarquants.remontee.places}</strong></div>
+              : <div className="ss-fact"><small>Meilleur rang</small><strong>{formatRang(faitsMarquants.meilleurRang?.rang)}</strong></div>}
+          </div>
+        </main> : <main className="ss-highlight">
+          <div className="ss-highlight-enter" key={impact}>
+            <div className="ss-kicker">Journée {current.numero}</div>
+            <h3>{detail ? `Bilan de la J${current.numero}` : scenes[scene]?.[1]}</h3>
+            <div className="ss-scoreline">
+              {mouvement !== 0 && <span className="ss-before">{formatRang(previous.rang)} →</span>}
+              <strong className="ss-rank">{formatRang(current.rang)}</strong>
+            </div>
+            {mouvement !== 0 && <span className={`ss-delta${mouvement < 0 ? ' down' : ''}`}>{mouvement > 0 ? '↑' : '↓'} {Math.abs(mouvement)} place{Math.abs(mouvement) === 1 ? '' : 's'}</span>}
+          </div>
           <div className="ss-stats" key={`stats-${impact}`}><div className="ss-stat"><small>Points cumulés</small><strong>{current.points}</strong></div><div className="ss-stat"><small>Gains cumulés</small><strong className="gold">{current.gain.toFixed(2).replace('.', ',')} €</strong></div><div className="ss-stat"><small>Cette journée</small><strong>+{current.pointsJournee} pts</strong></div></div>
-        </main>
-        <footer className="ss-controls"><button type="button" onClick={replay}>▶ Rejouer</button><div className="ss-track"><div className="ss-fill" style={{width:`${((index+1)/data.length)*100}%`}}/></div><span className="ss-count">{index+1}/{data.length}</span></footer>
+        </main>}
+        <footer className="ss-controls">
+          {detail ? <>
+            <button type="button" className="ss-skip" disabled={index === 0} onClick={() => changerJournee(-1)}>‹ Précédente</button>
+            <span className="ss-count" style={{ flex: 1, textAlign: 'center' }}>{index + 1}/{data.length}</span>
+            <button type="button" className="ss-skip" disabled={index === data.length - 1} onClick={() => changerJournee(1)}>Suivante ›</button>
+          </> : <>
+          {recap ? <button type="button" onClick={replay}>▶ Rejouer</button> : <button className="ss-skip" type="button" onClick={afficherBilan}>Voir le bilan</button>}
+          <div className="ss-track"><div className="ss-fill" style={{width:`${recap ? 100 : ((scene+1)/scenes.length)*100}%`}}/></div>
+          <span className="ss-count">{recap ? scenes.length : scene+1}/{scenes.length}</span>
+          </>}
+        </footer>
+        <div className="ss-mode">
+          <button type="button" onClick={detail ? replay : afficherJournees}>{detail ? 'Rejouer les moments forts' : 'Journée par journée'}</button>
+        </div>
         <div className="ss-live">Données officielles synchronisées avec Firebase</div>
       </section>
     </div>
