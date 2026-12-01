@@ -1,0 +1,30 @@
+.journee-recap-demo {
+  margin: 14px 16px 0;
+  border: 1px solid #aa8b567d;
+  border-radius: var(--R);
+  background: linear-gradient(130deg, #302a20, #14221b 68%);
+  box-shadow: var(--shadow);
+}
+.journee-recap-demo summary { display: grid; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.journee-recap-demo summary::-webkit-details-marker { display: none; }
+.journee-recap-intro { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.journee-recap-intro > span { display: grid; gap: 3px; }
+.journee-recap-intro strong { font-size: 1.05rem; }
+.journee-recap-label { color: #e6c380; font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.journee-recap-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.journee-recap-stats > span { display: grid; gap: 2px; padding: 6px 8px; border-left: 1px solid #e6c38040; }
+.journee-recap-stats strong { color: #e6c380; font-size: 1.22rem; line-height: 1.1; }
+.journee-recap-demo small { color: var(--tx2); font-size: .72rem; }
+.journee-recap-highlight { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 3px; font-size: .76rem; color: var(--tx2); }
+.journee-recap-highlight strong, .journee-recap-action { color: #e6c380; }
+.journee-recap-action { border-top: 1px solid #ffffff19; padding-top: 7px; font-size: .78rem; font-weight: 750; }
+.recap-fermer, .journee-recap-demo[open] .recap-ouvrir { display: none; }
+.journee-recap-demo[open] .recap-fermer { display: inline; }
+.journee-recap-detail { padding: 0 14px 14px; }
+.journee-recap-detail h2 { font-size: .93rem; margin: 4px 0 6px; }
+.journee-recap-detail ul { margin: 0; padding: 0; list-style: none; }
+.journee-recap-detail li { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px 0; border-top: 1px solid #ffffff18; }
+.journee-recap-fixture { display: flex; align-items: center; gap: 4px; font-size: .8rem; }
+.journee-recap-fixture strong { overflow-wrap: anywhere; }
+.journee-recap-points { flex-shrink: 0; color: #e6c380; font-size: .8rem; }
+.journee-recap-detail .btn { width: 100%; margin-top: 8px; min-height: 44px; font-size: .75rem; }

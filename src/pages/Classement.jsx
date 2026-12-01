@@ -1,3 +1,6 @@
+import JourneeRecap from '../components/JourneeRecap';
+import PronosChatteux from './PronosChatteux';
+import { bilanJournee } from '../utils/journeeRecap';
 import { useState, useEffect } from 'react';
 import { collection, getDocs, doc, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -36,6 +39,7 @@ function ClassementContent({ onNavigate }) {
   const [loadingHistorique, setLoadingHistorique] = useState(false);
   const [selectedHistJ, setSelectedHistJ] = useState(null);
   const [joueursMap, setJoueursMap] = useState({});
+  const [journeesRecap, setJourneesRecap] = useState([]);
   const [journee, setJournee] = useState(null);
   const [monProno, setMonProno] = useState(null);
   const journeeId = journee?.id;
@@ -367,6 +371,7 @@ function ClassementContent({ onNavigate }) {
         );
 
         const allJ = await getDocs(query(collection(db, 'journees'), orderBy('numero', 'asc')));
+        setJourneesRecap(allJ.docs.map(d => ({ id: d.id, ...d.data() })));
         const openJ = allJ.docs.find((d) => ['ouverte', 'fermee'].includes(d.data().statut));
         const nextJ = openJ || allJ.docs.find((d) => d.data().statut === 'a-venir'); // Prochaine à-venir
         const jDoc = nextJ || allJ.docs[allJ.docs.length - 1]; // Fallback: dernière
@@ -378,7 +383,9 @@ function ClassementContent({ onNavigate }) {
               try {
                 if (!d.exists()) return;
                 journeeData = d.data();
-                setJournee({ id: d.id, ...journeeData });
+                const actualisee = { id: d.id, ...journeeData };
+                setJournee(actualisee);
+                setJourneesRecap(liste => liste.map(j => j.id === d.id ? actualisee : j));
                 recalc();
               } catch (e) {
                 console.error('Erreur traitement journée:', e);
@@ -578,6 +585,8 @@ function ClassementContent({ onNavigate }) {
     );
   };
 
+  const dernierBilan = joueurId ? bilanJournee(journeesRecap, joueurId) : null;
+
   return (
     <div className='scroll-area'>
       <div
@@ -608,6 +617,14 @@ function ClassementContent({ onNavigate }) {
         <div className='alert alert-r' style={{ margin: '10px 16px 0' }}>
           {error}
         </div>
+      )}
+
+      {dernierBilan && (
+        <PronosChatteux
+          key={`${joueurId}:${dernierBilan.journee.id}`}
+          journeeRecap={dernierBilan.journee}
+          rendreRecap={props => <JourneeRecap {...props} bilan={dernierBilan} joueur={profil} />}
+        />
       )}
 
       {/* Tabs */}

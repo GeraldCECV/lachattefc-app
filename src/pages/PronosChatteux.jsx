@@ -19,11 +19,13 @@ import { coteEvenement, libelleMinuteEvenement } from '../utils/matchEvents'
 const LIVE_ORDER_STORAGE_KEY = 'lachattefc.liveOrdreMatchs'
 const LIVE_VIEW_STORAGE_KEY = 'lachattefc.liveVuePreferee'
 
-function PronosChatteuxContent({ active = true }) {
+function PronosChatteuxContent({ active = true, journeeRecap, rendreRecap }) {
   const { profil } = useUser()
   const [journeesList, setJourneesList] = useState([])
-  const [selectedJId, setSelectedJId] = useState(null)
-  const [journee, setJournee] = useState(null)
+  const [selectedJId, setSelectedJId] = useState(journeeRecap?.id ?? null)
+  const [journeeLive, setJournee] = useState(null)
+  const journee = journeeRecap ?? journeeLive
+  const modeRecap = Boolean(journeeRecap)
   const [joueurs, setJoueurs] = useState([])
   const [pronos, setPronos] = useState({})
   const [missiles, setMissiles] = useState([])
@@ -55,23 +57,25 @@ function PronosChatteuxContent({ active = true }) {
   const distanceTireeRef = useRef(0)
 
   useEffect(() => {
+    if (rendreRecap) return
     try {
       window.localStorage.setItem(LIVE_ORDER_STORAGE_KEY, ordreMatchs)
     } catch {
       // Le tri reste utilisable même si le stockage local est indisponible.
     }
-  }, [ordreMatchs])
+  }, [ordreMatchs, rendreRecap])
 
   useEffect(() => {
+    if (rendreRecap) return
     try {
       window.localStorage.setItem(LIVE_VIEW_STORAGE_KEY, vuePreferee)
     } catch {
       // La vue reste sélectionnable pendant la session si le stockage échoue.
     }
-  }, [vuePreferee])
+  }, [vuePreferee, rendreRecap])
 
   useEffect(() => {
-    if (!active) return
+    if (!active || journeeRecap) return
     const load = async () => {
       try {
         const allSnap = await getDocs(query(collection(db,'journees'), orderBy('numero','asc')))
@@ -105,10 +109,10 @@ function PronosChatteuxContent({ active = true }) {
       }
     }
     load()
-  }, [active])
+  }, [active, journeeRecap])
 
   useEffect(() => {
-    if (!active || !selectedJId) return
+    if (!active || !selectedJId || journeeRecap) return
     let unsub = null
     let annule = false
 
@@ -172,7 +176,29 @@ function PronosChatteuxContent({ active = true }) {
 
     load()
     return () => { annule = true; if (unsub) unsub() }
-  }, [active, selectedJId])
+  }, [active, selectedJId, journeeRecap])
+
+  useEffect(() => {
+    if (!modeRecap || !selectedJId) return
+    let annule = false
+    Promise.all([
+      getDocs(collection(db, 'journees', selectedJId, 'pronos')),
+      getDocs(collection(db, 'journees', selectedJId, 'missiles')),
+    ]).then(([pronosSnap, missilesSnap]) => {
+      if (annule) return
+      setPronos(Object.fromEntries(pronosSnap.docs.map(d => [d.id, d.data()])))
+      setMissiles(missilesSnap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setErreur('')
+    }).catch(() => {
+      if (!annule) setErreur('Détail des matchs indisponible.')
+    }).finally(() => {
+      if (!annule) {
+        setLoadingJournee(false)
+        setLoading(false)
+      }
+    })
+    return () => { annule = true }
+  }, [selectedJId, modeRecap])
 
   const rafraichirJournee = async () => {
     if (!selectedJId || actualisation === 'loading') return
@@ -207,6 +233,10 @@ function PronosChatteuxContent({ active = true }) {
     distanceTireeRef.current = 0
     setDistanceTiree(0)
     if (doitActualiser) rafraichirJournee()
+  }
+
+  if (rendreRecap && (loading || loadingJournee || erreur)) {
+    return rendreRecap({ chargement: loading || loadingJournee, erreur })
   }
 
   if (loading || loadingJournee) return (
@@ -287,6 +317,7 @@ function PronosChatteuxContent({ active = true }) {
     scorer?.dom ? { key:'scorer', dom: scorer.dom, ext: scorer.ext, jour: scorer.jour, heure: scorer.heure, utcDate: scorer.utcDate, isScorer: true, label: '⚽ Match Scorer', ordreInitial: -1 } : null,
     ...matchesMain.map((m, i) => ({ key: `l1_${i}`, dom: m.dom, ext: m.ext, jour: m.jour, heure: m.heure, utcDate: m.utcDate, label: `Match ${i+1}`, isMatchScorer: m.scorer === true, ordreInitial: i })),
     ...(journee.matchesBoxing || []).map((m, i) => ({ ...m, key: `boxing_${i}`, label: `Match ${i + 1}`, isScorer: true, ordreInitial: i })),
+    ...(journeeRecap?.matchesBoxing || []).map((m, i) => ({ ...m, key: `boxing_${i}`, label: `Match ${i + 1}`, isScorer: true, ordreInitial: i })),
     euro ? { key:'euro', dom: euro.dom, ext: euro.ext, jour: euro.jour, heure: euro.heure, utcDate: euro.utcDate, isEuro: true, label: '🌍 Affiche Européenne', ordreInitial: matchesMain.length + 1 } : null,
   ].filter(Boolean), journee.resultats, ordreMatchs)
 
@@ -682,6 +713,24 @@ function PronosChatteuxContent({ active = true }) {
     if (!aHas && bHas) return 1
     return 0
   })
+
+  if (rendreRecap) {
+    const uid = profil?.id
+    const matchs = matchBlocks.map(match => {
+      const resultat = journee.resultats?.[match.key]
+      const points = getPtsMatch(uid, match.key, match.isScorer)
+      const correct = getCorrect(uid, match.key, match.isScorer)
+      const surprise = isSurprise(uid, match.key, match.isScorer)
+      const raison = expliquerPoints(uid, match.key, match.isScorer, correct, points, surprise)?.raison
+      const choix = getProno(uid, match.key)?.val
+      return {
+        ...match, points, choix, motif: raison ?? (choix ? 'Points indisponibles' : 'Aucun prono'),
+        score: resultat?.neutralise ? 'Reporté ou neutralisé' :
+          resultat?.h != null && resultat?.a != null ? `${resultat.h}–${resultat.a}` : '—',
+      }
+    })
+    return rendreRecap({ matchs })
+  }
 
   // Tableau de bord live calculé uniquement avec les données déjà en
   // mémoire. Le serveur reste la source officielle lors de la finalisation.
@@ -1352,6 +1401,6 @@ function PronosChatteuxContent({ active = true }) {
   )
 }
 
-export default function PronosChatteux({ active = true }) {
-  return <ErrorBoundary><PronosChatteuxContent active={active} /></ErrorBoundary>
+export default function PronosChatteux({ active = true, journeeRecap, rendreRecap }) {
+  return <ErrorBoundary><PronosChatteuxContent active={active} journeeRecap={journeeRecap} rendreRecap={rendreRecap} /></ErrorBoundary>
 }

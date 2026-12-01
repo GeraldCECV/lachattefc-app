@@ -4,12 +4,14 @@ import { translateTeam } from '../utils/teamName';
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-export default function SeasonStory({ data, player, club, onClose }) {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [intro, setIntro] = useState(true);
+export default function SeasonStory({ data, player, club, onClose, journeeInitiale }) {
+  const depart = data.findIndex(item => item.numero === journeeInitiale);
+  const ouvrirSurJournee = depart >= 0;
+  const [index, setIndex] = useState(Math.max(0, depart));
+  const [playing, setPlaying] = useState(!ouvrirSurJournee);
+  const [intro, setIntro] = useState(!ouvrirSurJournee);
   const [recap, setRecap] = useState(false);
-  const [detail, setDetail] = useState(false);
+  const [detail, setDetail] = useState(ouvrirSurJournee);
   const [impact, setImpact] = useState(0);
   const runRef = useRef(0);
   const firstName = player?.nom?.split(' ')[0] || player?.initiales || 'Joueur';
