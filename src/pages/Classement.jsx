@@ -29,7 +29,7 @@ const COLORS = [
 ];
 const getC = (i) => COLORS[i % COLORS.length];
 
-function ClassementContent() {
+function ClassementContent({ onNavigate }) {
   const { profil } = useUser();
   const [ongletChoisi, setTab] = useState(null);
   const [historiqueList, setHistoriqueList] = useState([]);
@@ -37,6 +37,24 @@ function ClassementContent() {
   const [selectedHistJ, setSelectedHistJ] = useState(null);
   const [joueursMap, setJoueursMap] = useState({});
   const [journee, setJournee] = useState(null);
+  const [monProno, setMonProno] = useState(null);
+  const journeeId = journee?.id;
+  const joueurId = profil?.id;
+  useEffect(() => {
+    if (!journeeId || !joueurId) return;
+    return onSnapshot(doc(db, 'journees', journeeId, 'pronos', joueurId), snap => {
+      setMonProno({ journeeId, valide: snap.exists() });
+    }, () => setMonProno(null));
+  }, [journeeId, joueurId]);
+  const matchsEnCours = Object.values(journee?.resultats || {}).filter(
+    match => ['IN_PLAY', 'PAUSED'].includes(match?.status)
+  ).length;
+  const pronosOuverts = journee?.statut === 'ouverte' && journee.deadline?.toMillis?.() > Date.now();
+  const action = matchsEnCours
+    ? { texte: `${matchsEnCours} match${matchsEnCours > 1 ? 's' : ''} en cours`, lien: 'Voir le Live', onglet: 'chatteux' }
+    : pronosOuverts && monProno?.journeeId === journeeId
+      ? { texte: monProno.valide ? 'Pronos validés ✓' : 'Tes pronos sont à compléter', lien: monProno.valide ? 'Mes pronos' : 'Faire mes pronos', onglet: 'pronos' }
+      : { texte: 'Aucun prono à compléter', lien: 'Voir les pronos', onglet: 'pronos' };
   const journeeCommencee = journee?.statut === 'resultats' ||
     Object.values(journee?.resultats || {}).some(resultat =>
       ['IN_PLAY', 'PAUSED', 'FINISHED'].includes(resultat?.status)
@@ -593,6 +611,13 @@ function ClassementContent() {
       )}
 
       {/* Tabs */}
+      {action && (
+        <button type='button' className='btn btn-secondary' onClick={() => onNavigate(action.onglet)}
+          style={{ margin: '14px 16px 0', width: 'calc(100% - 32px)', display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', textAlign: 'left' }}>
+          <strong>{action.texte}</strong>
+          <span style={{ color: 'var(--g)', fontSize: 12 }}>{action.lien} →</span>
+        </button>
+      )}
       <div
         style={{
           margin: '14px 16px 0',
@@ -1007,6 +1032,6 @@ function ClassementContent() {
   );
 }
 
-export default function Classement() {
-  return <ErrorBoundary><ClassementContent /></ErrorBoundary>
+export default function Classement({ onNavigate }) {
+  return <ErrorBoundary><ClassementContent onNavigate={onNavigate} /></ErrorBoundary>
 }
