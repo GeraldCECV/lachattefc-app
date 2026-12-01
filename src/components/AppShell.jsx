@@ -167,7 +167,7 @@ export default function AppShell() {
     vestiaire: <ProfilMemo refreshKey={actualisations.vestiaire || 0} />,
     pronos: <PronosMemo refreshKey={actualisations.pronos || 0} />,
     chatteux: <PronosChatteuxMemo active={tab === 'chatteux'} />,
-    classement: <ClassementMemo />,
+    classement: <ClassementMemo onNavigate={changerOnglet} />,
     bonus: <BonusMemo refreshKey={actualisations.bonus || 0} />,
     reglement: <ReglementMemo />,
   };
