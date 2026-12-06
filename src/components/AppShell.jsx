@@ -96,8 +96,11 @@ const TABS = [
 export default function AppShell() {
   const demoNoel = ['localhost', '127.0.0.1'].includes(window.location.hostname)
     && new URLSearchParams(window.location.search).get('demo') === 'noel';
-  const [tab, setTab] = useState(demoNoel ? 'bonus' : 'classement');
-  const [ongletsVisites, setOngletsVisites] = useState(() => new Set([demoNoel ? 'bonus' : 'classement']));
+  const lienNotification = new URLSearchParams(window.location.search).get('onglet');
+  const ongletNotification = TABS.find(({ id }) => id === lienNotification)?.id;
+  const ongletInitial = demoNoel ? 'bonus' : (ongletNotification || 'classement');
+  const [tab, setTab] = useState(ongletInitial);
+  const [ongletsVisites, setOngletsVisites] = useState(() => new Set([ongletInitial]));
   const [actualisations, setActualisations] = useState({});
   const changerOnglet = (id) => {
     setOngletsVisites((precedents) => {

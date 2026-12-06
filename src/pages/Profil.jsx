@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import NotificationsProfil from '../components/NotificationsProfil';
+import { delierNotifications } from '../services/pushNotifications';
 import { doc, getDoc, getDocs, collection, query, orderBy, updateDoc } from 'firebase/firestore';
 import { signOut, updatePassword } from 'firebase/auth';
 import { httpsCallable, getFunctions } from 'firebase/functions';
@@ -21,166 +23,16 @@ function ProfilContent({ refreshKey = 0 }) {
   const [changingPwd, setChangingPwd] = useState(false);
   const [newPwd, setNewPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState('');
-  // inconnu | accordee | refusee | non-supportee | a-activer | permission-sans-abonnement
-  const [notifStatus, setNotifStatus] = useState('inconnu');
-  const [notifLoading, setNotifLoading] = useState(false);
-  const [notifError, setNotifError] = useState(null);
   const [clubError, setClubError] = useState('');
+  const [erreurDeconnexion, setErreurDeconnexion] = useState('');
 
-  // Enregistre le résultat réel de l'abonnement OneSignal dans Firestore,
-  // pour que l'admin puisse voir qui est VRAIMENT abonné (pas seulement qui
-  // a cliqué "activer") sans avoir à checker le dashboard OneSignal joueur
-  // par joueur.
-  //
-  // `extra` permet de poser des marqueurs de diagnostic (ex: le SDK OneSignal
-  // n'a jamais fini de charger) SANS changer le sens de `pushSubscribed`.
-  // Important : on écrit toujours ces champs, même en cas d'échec, pour que
-  // l'échec soit visible en base plutôt que silencieux (cf. bug Baptiste :
-  // permission navigateur accordée, mais SDK jamais chargé => aucun champ
-  // n'était jamais écrit et le joueur semblait "jamais vérifié").
-  const enregistrerStatutPush = async (subscribed, oneSignalId, extra = {}) => {
-    if (!user) return;
+  const deconnecter = async () => {
+    setErreurDeconnexion('');
     try {
-      await updateDoc(doc(db, 'joueurs', user.uid), {
-        pushSubscribed: !!subscribed,
-        pushOneSignalId: oneSignalId || null,
-        pushCheckedAt: new Date().toISOString(),
-        pushSdkLoadFailed: false,
-        ...extra,
-      });
-    } catch (e) {
-      // Non bloquant pour l'utilisateur — juste un souci de visibilité admin
-      console.error('Erreur enregistrement statut push:', e);
-    }
-  };
-
-  // Vérifie le VRAI statut d'abonnement côté OneSignal (pas seulement la
-  // permission navigateur, qui peut être "granted" alors que l'abonnement
-  // côté OneSignal n'a jamais abouti — réseau lent, bloqueur de contenu,
-  // souci de service worker).
-  const verifierAbonnementReel = async () => {
-    if (typeof Notification === 'undefined') {
-      setNotifStatus('non-supportee');
-      return;
-    }
-    if (Notification.permission === 'denied') {
-      setNotifStatus('refusee');
-      return;
-    }
-    if (Notification.permission !== 'granted') {
-      setNotifStatus('a-activer');
-      return;
-    }
-
-    // Permission navigateur accordée — encore faut-il que OneSignal ait
-    // bien créé l'abonnement en face.
-    let attempts = 0;
-    while (!window.OneSignal && attempts < 100) {
-      await new Promise((r) => setTimeout(r, 100));
-      attempts++;
-    }
-
-    if (!window.OneSignal) {
-      // SDK pas chargé, on ne peut pas confirmer — on affiche quand même
-      // "accordée" (best effort) pour ne pas alarmer inutilement le joueur,
-      // MAIS on enregistre l'échec dans Firestore pour que ce ne soit pas
-      // invisible côté admin (avant ce fix, ce cas ne laissait AUCUNE trace
-      // en base : ni pushSubscribed, ni pushOneSignalId, ni pushCheckedAt).
-      console.warn('Impossible de vérifier l\'abonnement OneSignal (SDK non chargé)');
-      setNotifStatus('accordee');
-      enregistrerStatutPush(false, null, { pushSdkLoadFailed: true });
-      return;
-    }
-
-    try {
-      const optedIn = window.OneSignal.User?.PushSubscription?.optedIn;
-      const subId = window.OneSignal.User?.PushSubscription?.id;
-      if (optedIn && subId) {
-        setNotifStatus('accordee');
-        enregistrerStatutPush(true, subId);
-      } else {
-        // Cas exact du bug : permission navigateur OK, mais OneSignal n'a
-        // jamais terminé la création de l'abonnement.
-        setNotifStatus('permission-sans-abonnement');
-        enregistrerStatutPush(false, null);
-      }
-    } catch (e) {
-      console.error('Erreur vérification abonnement OneSignal:', e);
-      setNotifStatus('accordee');
-    }
-  };
-
-  useEffect(() => {
-    verifierAbonnementReel();
-  }, []);
-
-  const activerNotifications = async () => {
-    setNotifLoading(true);
-    setNotifError(null);
-    try {
-      // Attendre que OneSignal se charge (max 15 sec = 150 tentatives × 100ms)
-      let attempts = 0;
-      while (!window.OneSignal && attempts < 150) {
-        await new Promise(r => setTimeout(r, 100));
-        attempts++;
-      }
-
-      if (!window.OneSignal) {
-        // OneSignal ne s'est pas chargé. Le joueur voit déjà l'erreur
-        // ci-dessous, mais on l'enregistre aussi en base pour que l'admin
-        // puisse repérer les joueurs bloqués par ce cas sans devoir leur
-        // demander une capture d'écran.
-        const reason = window.OneSignalError || "SDK OneSignal n'a pas pu se charger";
-        setNotifError(
-          '❌ ' +
-            reason +
-            '\n\n💡 Essaie: désactiver tes bloqueurs de contenu, vérifier le WiFi, ou attendre quelques secondes.'
-        );
-        console.error('OneSignal non disponible:', reason);
-        enregistrerStatutPush(false, null, { pushSdkLoadFailed: true });
-        setNotifLoading(false);
-        return;
-      }
-
-      // OneSignal est chargé et initialisé
-      await window.OneSignal.Notifications.requestPermission();
-
-      if (Notification.permission !== 'granted') {
-        setNotifStatus(Notification.permission === 'denied' ? 'refusee' : 'a-activer');
-        setNotifLoading(false);
-        return;
-      }
-
-      // La permission navigateur est accordée, mais ça ne veut pas dire que
-      // OneSignal a fini de créer l'abonnement côté serveur — ça peut
-      // prendre quelques secondes. On repolle avant de conclure au succès.
-      let subAttempts = 0;
-      let optedIn = false;
-      let subId = null;
-      while (subAttempts < 50) {
-        optedIn = window.OneSignal.User?.PushSubscription?.optedIn;
-        subId = window.OneSignal.User?.PushSubscription?.id;
-        if (optedIn && subId) break;
-        await new Promise((r) => setTimeout(r, 200));
-        subAttempts++;
-      }
-
-      if (optedIn && subId) {
-        setNotifStatus('accordee');
-        enregistrerStatutPush(true, subId);
-      } else {
-        // Bug reproduit : permission accordée mais abonnement jamais créé.
-        setNotifStatus('permission-sans-abonnement');
-        enregistrerStatutPush(false, null);
-        setNotifError(
-          "⚠️ Ton téléphone a autorisé les notifications, mais l'abonnement n'a pas pu être finalisé. Vérifie ta connexion et réessaie — si ça persiste, désactive un éventuel bloqueur de contenu."
-        );
-      }
-    } catch (e) {
-      console.error('Erreur activation notifications:', e);
-      setNotifError('❌ ' + (e?.message || "impossible d'activer les notifications."));
-    } finally {
-      setNotifLoading(false);
+      await delierNotifications();
+      await signOut(auth);
+    } catch {
+      setErreurDeconnexion('Déconnexion impossible pour le moment. Vérifie ta connexion et réessaie.');
     }
   };
 
@@ -897,61 +749,7 @@ function ProfilContent({ refreshKey = 0 }) {
             )}
           </div>
 
-          {/* Notifications push */}
-          {notifStatus !== 'non-supportee' && (
-            <div
-              style={{
-                margin: '0 16px 16px',
-                padding: 14,
-                background: 'var(--bg2)',
-                border: '1px solid var(--bd)',
-                borderRadius: 'var(--R)',
-              }}
-            >
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>🔔 Notifications</div>
-              {notifStatus === 'accordee' && (
-                <div style={{ fontSize: 12, color: 'var(--g)' }}>✅ Activées</div>
-              )}
-              {notifStatus === 'refusee' && (
-                <div style={{ fontSize: 12, color: 'var(--tx3)' }}>
-                  Bloquées — à réactiver dans les réglages de ton navigateur/téléphone pour ce site.
-                </div>
-              )}
-              {notifStatus === 'permission-sans-abonnement' && (
-                <div>
-                  <div style={{ fontSize: 12, color: '#FCA5A5', marginBottom: 8 }}>
-                    ⚠️ Permission accordée mais l'abonnement n'a pas abouti — tu ne recevras pas les
-                    notifications. Réessaie ci-dessous.
-                  </div>
-                  <button
-                    onClick={activerNotifications}
-                    disabled={notifLoading}
-                    className="btn btn-primary"
-                    style={{ width: '100%' }}
-                  >
-                    {notifLoading ? 'Activation...' : '🔄 Réessayer'}
-                  </button>
-                </div>
-              )}
-              {notifStatus === 'a-activer' && (
-                <button
-                  onClick={activerNotifications}
-                  disabled={notifLoading}
-                  className="btn btn-primary"
-                  style={{ width: '100%' }}
-                >
-                  {notifLoading ? 'Activation...' : '🔔 Activer les notifications'}
-                </button>
-              )}
-              {notifError && (
-                <div style={{ fontSize: 11, color: '#FCA5A5', marginTop: 6 }}>{notifError}</div>
-              )}
-              <div style={{ fontSize: 10, color: 'var(--tx3)', marginTop: 6 }}>
-                Sur iPhone : ouvre l'app depuis l'icône ajoutée à l'écran d'accueil pour que ça
-                fonctionne.
-              </div>
-            </div>
-          )}
+          {user && <NotificationsProfil key={user.uid} uid={user.uid} />}
 
           {/* Logo + déco - dans INFOS */}
           {tab === 'infos' && (
@@ -1200,7 +998,7 @@ function ProfilContent({ refreshKey = 0 }) {
           {/* Déconnexion */}
           <div style={{ margin: '0 16px 40px' }}>
             <button
-              onClick={() => signOut(auth)}
+              onClick={deconnecter}
               style={{
                 width: '100%',
                 padding: 14,
@@ -1217,6 +1015,7 @@ function ProfilContent({ refreshKey = 0 }) {
             >
               🚪 Déconnexion
             </button>
+            {erreurDeconnexion && <p role="alert">{erreurDeconnexion}</p>}
           </div>
 
           {/* Version — utile pour vérifier rapidement si un déploiement est bien passé */}

@@ -165,13 +165,18 @@ export default function App() {
       </div>
     );
 
+  const destinationNotification = new URLSearchParams(window.location.search).get('onglet');
+  const recherche = destinationNotification
+    ? '?' + new URLSearchParams({ onglet: destinationNotification })
+    : '';
+
   return (
     <ErrorBoundary onReset={() => window.location.reload()}>
       <UserContext.Provider value={{ user, profil }}>
         <BrowserRouter>
           <Routes>
-            <Route path='/login' element={!user ? <Login /> : <Navigate to='/' replace />} />
-            <Route path='/*' element={user ? <AppShell /> : <Navigate to='/login' replace />} />
+            <Route path='/login' element={!user ? <Login /> : <Navigate to={{ pathname: '/', search: recherche }} replace />} />
+            <Route path='/*' element={user ? <AppShell /> : <Navigate to={{ pathname: '/login', search: recherche }} replace />} />
           </Routes>
         </BrowserRouter>
       </UserContext.Provider>

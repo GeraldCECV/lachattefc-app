@@ -1,109 +1,98 @@
 import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { auth, db } from '../firebase/config';
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const callable = name => httpsCallable(getFunctions(undefined, 'us-central1'), name);
+let session;
+let fileIdentites = Promise.resolve();
 
-async function savePushStatus(uid, subscription, extra = {}) {
-  if (!uid) return;
-
-  const subscribed = Boolean(
-    subscription?.optedIn && subscription?.id && subscription?.token
-  );
-
-  try {
-    await updateDoc(doc(db, 'joueurs', uid), {
-      pushSubscribed: subscribed,
-      pushOneSignalId: subscribed ? subscription.id : null,
-      pushCheckedAt: new Date().toISOString(),
-      pushSdkLoadFailed: false,
-      pushPermission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
-      ...extra,
-    });
-  } catch (error) {
-    console.error('Erreur synchronisation statut OneSignal:', error);
-  }
+export function statutNotifications() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches) return 'installer';
+  if (!('Notification' in window) || !('PushManager' in window)) return 'incompatible';
+  if (Notification.permission === 'denied') return 'bloque';
+  if (!window.OneSignalReady || !window.OneSignal) return 'attente';
+  return abonnementActuel() ? 'actif' : 'inactif';
 }
 
-function currentSubscription(OneSignal) {
-  const push = OneSignal.User?.PushSubscription;
-  return {
-    id: push?.id || null,
-    token: push?.token || null,
-    optedIn: push?.optedIn === true,
-  };
+function abonnementActuel() {
+  const push = window.OneSignal?.User?.PushSubscription;
+  return Notification.permission === 'granted' && push?.optedIn && push.id && push.token ? push.id : null;
 }
 
-async function waitForSubscription(OneSignal, timeoutMs = 10000) {
-  const deadline = Date.now() + timeoutMs;
-  let subscription = currentSubscription(OneSignal);
-
-  while (
-    Date.now() < deadline &&
-    !(subscription.optedIn && subscription.id && subscription.token)
-  ) {
-    await wait(250);
-    subscription = currentSubscription(OneSignal);
-  }
-
-  return subscription;
+function mettreEnFile(action) {
+  const operation = fileIdentites.then(action);
+  fileIdentites = operation.catch(() => {});
+  return operation;
 }
 
-// Répare les abonnements devenus obsolètes (notamment Chrome/Android) sans
-// afficher de demande de permission intempestive : optIn n'est appelé ici que
-// si le joueur avait déjà accordé la permission au navigateur.
+function lierCompte(uid) {
+  if (session?.uid === uid) return session.operation;
+  const operation = mettreEnFile(async () => {
+    const { data } = await callable('identiteNotifications')();
+    if (auth.currentUser?.uid !== uid) throw new Error('Le compte a changé.');
+    const sdk = window.OneSignal;
+    await sdk.login(data.alias);
+    return sdk;
+  });
+  session = { uid, operation };
+  operation.catch(() => { if (session?.operation === operation) session = null; });
+  return operation;
+}
+
+async function noterAbonnement(uid) {
+  const id = abonnementActuel();
+  if (auth.currentUser?.uid !== uid) return;
+  await updateDoc(doc(db, 'joueurs', uid), {
+    pushSubscribed: Boolean(id),
+    pushOneSignalId: id,
+    pushPermission: Notification.permission,
+    pushCheckedAt: new Date().toISOString(),
+    pushSdkLoadFailed: false,
+  }).catch(error => console.warn('Diagnostic push indisponible:', error.message));
+}
+
 export function synchroniserPushAuDemarrage(uid) {
-  if (!uid || typeof window === 'undefined') return;
-
+  if (['installer', 'incompatible', 'bloque'].includes(statutNotifications())) return;
   window.OneSignalDeferred = window.OneSignalDeferred || [];
-
-  let sdkStarted = false;
-  const sdkTimeout = window.setTimeout(() => {
-    if (!sdkStarted) {
-      savePushStatus(uid, null, {
-        pushSdkLoadFailed: true,
-        pushLastError: window.OneSignalError || 'SDK OneSignal non chargé',
-      });
-    }
-  }, 15000);
-
-  window.OneSignalDeferred.push(async (OneSignal) => {
-    sdkStarted = true;
-    window.clearTimeout(sdkTimeout);
-
+  const synchroniser = async () => {
+    if (!window.OneSignalReady || auth.currentUser?.uid !== uid) return;
     try {
-      await OneSignal.login(uid);
-
-      const push = OneSignal.User?.PushSubscription;
-      const syncCurrentState = (event) =>
-        savePushStatus(uid, event?.current || currentSubscription(OneSignal), {
-          pushLastError: null,
-        });
-
-      // Évite d'empiler des observateurs à chaque restauration de session.
-      if (window.__lcfcPushSubscriptionListener && push?.removeEventListener) {
-        push.removeEventListener('change', window.__lcfcPushSubscriptionListener);
-      }
-      window.__lcfcPushSubscriptionListener = syncCurrentState;
-      push?.addEventListener?.('change', syncCurrentState);
-
-      let subscription = currentSubscription(OneSignal);
-      if (
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted' &&
-        !(subscription.optedIn && subscription.id && subscription.token)
-      ) {
-        await push?.optIn?.();
-        subscription = await waitForSubscription(OneSignal);
-      }
-
-      await savePushStatus(uid, subscription, { pushLastError: null });
+      await lierCompte(uid);
+      await noterAbonnement(uid);
     } catch (error) {
-      console.error('Erreur réparation abonnement OneSignal:', error);
-      // Une erreur de resynchronisation ne doit pas effacer un abonnement qui
-      // était encore valide au moment du contrôle.
-      await savePushStatus(uid, currentSubscription(OneSignal), {
-        pushLastError: error?.message || 'Erreur OneSignal inconnue',
-      });
+      console.warn('Synchronisation push indisponible:', error.message);
     }
+  };
+  if (window.OneSignalReady) void synchroniser();
+  else window.OneSignalDeferred.push(synchroniser);
+}
+
+export async function activerNotifications(uid) {
+  const sdk = window.OneSignal;
+  // La permission doit être demandée pendant le geste utilisateur, notamment sur iOS.
+  if (Notification.permission !== 'granted') await sdk.Notifications.requestPermission();
+  if (Notification.permission !== 'granted') return false;
+  await lierCompte(uid);
+  if (!abonnementActuel()) await sdk.User.PushSubscription.optIn();
+  for (let i = 0; i < 40 && !abonnementActuel(); i++) await wait(250);
+  await noterAbonnement(uid);
+  if (!abonnementActuel()) throw new Error('Abonnement incomplet. Réessaie dans quelques instants.');
+  return true;
+}
+
+export async function testerAppareil(uid, requestId) {
+  await lierCompte(uid);
+  const subscriptionId = abonnementActuel();
+  if (!subscriptionId) throw new Error('Active les notifications sur cet appareil.');
+  return (await callable('testerNotificationAppareil')({ subscriptionId, requestId })).data;
+}
+
+export async function delierNotifications() {
+  session = null;
+  await mettreEnFile(async () => {
+    if (window.OneSignalReady) await window.OneSignal.logout();
   });
 }
