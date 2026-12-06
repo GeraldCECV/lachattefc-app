@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import NotificationsProfil from '../components/NotificationsProfil';
+import PiloteWebPush from '../components/PiloteWebPush';
 import { delierNotifications } from '../services/pushNotifications';
 import { doc, getDoc, getDocs, collection, query, orderBy, updateDoc } from 'firebase/firestore';
 import { signOut, updatePassword } from 'firebase/auth';
@@ -750,6 +751,7 @@ function ProfilContent({ refreshKey = 0 }) {
           </div>
 
           {user && <NotificationsProfil key={user.uid} uid={user.uid} />}
+          {user && profil?.role === 'admin' && <PiloteWebPush key={`direct-${user.uid}`} />}
 
           {/* Logo + déco - dans INFOS */}
           {tab === 'infos' && (
