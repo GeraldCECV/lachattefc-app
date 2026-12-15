@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { translateTeam } from '../utils/teamName'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -257,7 +258,7 @@ function PronosChatteuxContent({ active = true, journeeRecap, rendreRecap }) {
     <select value={selectedJId} onChange={e => setSelectedJId(e.target.value)}
       style={{ padding:'6px 10px', borderRadius:'var(--Rs)', border:'1px solid var(--bd)', background:'var(--bg3)', color:'var(--tx)', fontSize:16, fontWeight:900, cursor:'pointer' }}>
       {journeesList.map(j => (
-        <option key={j.id} value={j.id}>J{j.numero}</option>
+        <option key={j.id} value={j.id}>{libelleJournee(j)}</option>
       ))}
     </select>
   )
@@ -821,7 +822,7 @@ function PronosChatteuxContent({ active = true, journeeRecap, rendreRecap }) {
       {/* Header */}
       <div style={{ padding:'0 16px 16px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
         <div>
-          <div className="page-title" style={{ fontSize:26 }}>Pronos J{journee.numero}</div>
+          <div className="page-title" style={{ fontSize:26 }}>Pronos {libelleJournee(journee)}</div>
           <div style={{ fontSize:12, color:'var(--tx3)', marginTop:2 }}>{Object.keys(pronos).length} / {joueurs.length} joueurs</div>
         </div>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>

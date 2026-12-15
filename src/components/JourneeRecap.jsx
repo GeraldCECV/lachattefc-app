@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import JerseyAvatar from './JerseyAvatar';
@@ -11,7 +12,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 export default function JourneeRecap({ bilan, joueur, matchs, chargement, erreur }) {
   const [filmOuvert, setFilmOuvert] = useState(false);
   const { journee, film, points, rang, gain, mouvement } = bilan;
-  const titre = journee.type === 'boxing-day' ? 'Boxing Day' : `J${journee.numero}`;
+  const titre = libelleJournee(journee);
   const libelleMouvement = mouvement === 0 ? 'Même place au général'
     : `${mouvement > 0 ? '↑' : '↓'} ${Math.abs(mouvement)} place${Math.abs(mouvement) === 1 ? '' : 's'} au général`;
   const ecart = matchs ? points - matchs.reduce((total, match) => total + (match.points ?? 0), 0) : 0;

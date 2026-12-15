@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import JourneeRecap from '../components/JourneeRecap';
 import PronosChatteux from './PronosChatteux';
 import { bilanJournee } from '../utils/journeeRecap';
@@ -656,7 +657,7 @@ function ClassementContent({ onNavigate }) {
             {
               id: 'journee',
               label: journee
-                ? `⚡ J${journee.numero}${journee.statut === 'ouverte' || journee.statut === 'fermee' ? ' 🟢' : ''}`
+                ? `⚡ ${libelleJournee(journee)}${journee.statut === 'ouverte' || journee.statut === 'fermee' ? ' 🟢' : ''}`
                 : '⚡ Journée',
             },
             { id: 'general', label: '🏆 Général' },
@@ -856,7 +857,7 @@ function ClassementContent({ onNavigate }) {
                         border: `1px solid ${selectedHistJ === j.id ? 'rgba(155,226,45,.4)' : 'var(--bd2)'}`,
                       }}
                     >
-                      J{j.numero}
+                      {libelleJournee(j)}
                     </button>
                   ))}
                 </div>
@@ -877,7 +878,7 @@ function ClassementContent({ onNavigate }) {
                         <tr>
                           <th style={{ width: 40 }}>#</th>
                           <th>Joueur</th>
-                          <th style={{ textAlign: 'right' }}>Pts J{j.numero}</th>
+                          <th style={{ textAlign: 'right' }}>Pts {libelleJournee(j)}</th>
                           <th style={{ textAlign: 'right' }}>Gain</th>
                         </tr>
                       </thead>

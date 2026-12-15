@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import JerseyAvatar from './JerseyAvatar';
 import { translateTeam } from '../utils/teamName';
@@ -160,15 +161,15 @@ export default function SeasonStory({ data, player, club, onClose, journeeInitia
           <div className="ss-facts">
             <div className="ss-fact"><small>Points cumulés</small><strong>{dernier.points} pts</strong></div>
             <div className="ss-fact"><small>Gains cumulés</small><strong>{dernier.gain.toFixed(2).replace('.', ',')} €</strong></div>
-            <div className="ss-fact"><small>Meilleure journée</small><strong>J{faitsMarquants.meilleureJournee.numero} · {faitsMarquants.meilleureJournee.pointsJournee} pts</strong></div>
+            <div className="ss-fact"><small>Meilleure journée</small><strong>{libelleJournee(faitsMarquants.meilleureJournee.numero)} · {faitsMarquants.meilleureJournee.pointsJournee} pts</strong></div>
             {faitsMarquants.remontee.places > 0
-              ? <div className="ss-fact"><small>Plus forte remontée</small><strong>J{faitsMarquants.remontee.numero} · +{faitsMarquants.remontee.places}</strong></div>
+              ? <div className="ss-fact"><small>Plus forte remontée</small><strong>{libelleJournee(faitsMarquants.remontee.numero)} · +{faitsMarquants.remontee.places}</strong></div>
               : <div className="ss-fact"><small>Meilleur rang</small><strong>{formatRang(faitsMarquants.meilleurRang?.rang)}</strong></div>}
           </div>
         </main> : <main className="ss-highlight">
           <div className="ss-highlight-enter" key={impact}>
-            <div className="ss-kicker">Journée {current.numero}</div>
-            <h3>{detail ? `Bilan de la J${current.numero}` : scenes[scene]?.[1]}</h3>
+            <div className="ss-kicker">{libelleJournee(current, 'Journée ')}</div>
+            <h3>{detail ? `Bilan · ${libelleJournee(current)}` : scenes[scene]?.[1]}</h3>
             <div className="ss-scoreline">
               {mouvement !== 0 && <span className="ss-before">{formatRang(previous.rang)} →</span>}
               <strong className="ss-rank">{formatRang(current.rang)}</strong>

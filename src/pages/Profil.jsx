@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { useState, useEffect } from 'react';
 import NotificationsProfil from '../components/NotificationsProfil';
 import PiloteWebPush from '../components/PiloteWebPush';
@@ -639,7 +640,7 @@ function ProfilContent({ refreshKey = 0 }) {
                         letterSpacing: '.04em',
                       }}
                     >
-                      J{h.numero}
+                      {libelleJournee(h)}
                     </div>
                     <div style={{ flex: 1 }}>
                       <div
@@ -954,7 +955,7 @@ function ProfilContent({ refreshKey = 0 }) {
                               alignItems: 'center',
                             }}
                           >
-                            <span style={{ fontSize: 13, color: 'var(--tx2)' }}>J{best.numero}</span>
+                            <span style={{ fontSize: 13, color: 'var(--tx2)' }}>{libelleJournee(best)}</span>
                             <span style={{ textAlign:'right' }}>
                               <span style={{ display:'block', fontSize: 15, fontWeight: 700, color: '#9BE22D' }}>{best.gain}€ gagnés</span>
                               <span style={{ display:'block', fontSize: 10, color:'var(--tx3)', marginTop:2 }}>{best.pts} pts</span>
@@ -975,7 +976,7 @@ function ProfilContent({ refreshKey = 0 }) {
                               alignItems: 'center',
                             }}
                           >
-                            <span style={{ fontSize: 13, color: 'var(--tx2)' }}>J{worst.numero}</span>
+                            <span style={{ fontSize: 13, color: 'var(--tx2)' }}>{libelleJournee(worst)}</span>
                             <span style={{ textAlign:'right' }}>
                               <span style={{ display:'block', fontSize: 15, fontWeight: 700, color: '#FCA5A5' }}>{worst.gain}€ gagnés</span>
                               <span style={{ display:'block', fontSize: 10, color:'var(--tx3)', marginTop:2 }}>{worst.pts} pts</span>

@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { useState, useEffect } from 'react'
 import { collection, getDocs, doc, setDoc, getDoc, updateDoc, query, orderBy, serverTimestamp, where } from 'firebase/firestore'
 import { db } from '../firebase/config'
@@ -414,7 +415,7 @@ function PronosContent({ refreshKey = 0 }) {
       <div className="scroll-area">
         <div style={{padding:'16px 20px 0'}}>
           <div style={{fontFamily:'var(--D)',fontSize:28,letterSpacing:'.04em',color:'var(--g)'}}>🏆 Journée Multiplex</div>
-          <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>J{journee.numero} · Tous les matchs à scorer simultanément · Pas de bonus</div>
+          <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>{libelleJournee(journee)} · Tous les matchs à scorer simultanément · Pas de bonus</div>
         </div>
         {saved && <div className="alert alert-g" style={{margin:'12px 16px 0'}}>✅ Pronos envoyés !</div>}
         {error && <div className="alert alert-r" style={{margin:'12px 16px 0'}}>❌ {error}</div>}
@@ -521,7 +522,7 @@ function PronosContent({ refreshKey = 0 }) {
       <div style={{width:80,height:80,background:'var(--b-dim)',border:'1px solid var(--b-b)',borderRadius:24,display:'flex',alignItems:'center',justifyContent:'center',fontSize:36,marginBottom:20}}>⏳</div>
       <div style={{fontFamily:'var(--D)',fontSize:28,letterSpacing:'.04em',color:'var(--tx)',marginBottom:8}}>Presque prêt !</div>
       <div style={{fontSize:14,color:'var(--tx2)',lineHeight:1.6}}>
-        L'admin n'a pas encore choisi le match à scorer de J{journee.numero}.<br/>Reviens un peu plus tard pour soumettre tes pronos.
+        L'admin n'a pas encore choisi le match à scorer pour {libelleJournee(journee)}.<br/>Reviens un peu plus tard pour soumettre tes pronos.
       </div>
     </div>
   )
@@ -531,11 +532,11 @@ function PronosContent({ refreshKey = 0 }) {
       <div style={{width:80,height:80,background:'var(--r-dim)',border:'1px solid var(--r-b)',borderRadius:24,display:'flex',alignItems:'center',justifyContent:'center',fontSize:36,marginBottom:20}}>🔒</div>
       <div style={{fontFamily:'var(--D)',fontSize:32,letterSpacing:'.04em',color:'var(--tx)',marginBottom:8}}>Trop tard !</div>
       <div style={{fontSize:14,color:'var(--tx2)',lineHeight:1.6,marginBottom:20}}>
-        La deadline de J{journee.numero} est passée.<br/>Tu es marqué <strong style={{color:'var(--r)'}}>ABS</strong> — pénalité −1pt.
+        La clôture est passée pour {libelleJournee(journee)}.<br/>Tu es marqué <strong style={{color:'var(--r)'}}>ABS</strong> — pénalité −1pt.
       </div>
       <div style={{background:'var(--bg2)',border:'1px solid var(--bd)',borderRadius:'var(--R)',padding:'14px 20px',width:'100%',textAlign:'left'}}>
         <div style={{fontSize:10,fontWeight:700,color:'var(--tx3)',textTransform:'uppercase',letterSpacing:'.08em',marginBottom:5}}>Prochaine journée</div>
-        <div style={{fontSize:14,fontWeight:600}}>J{journee.numero+1} — ouverture lundi</div>
+        <div style={{fontSize:14,fontWeight:600}}>La prochaine journée ouvrira après les résultats</div>
       </div>
     </div>
   )
@@ -657,7 +658,7 @@ function PronosContent({ refreshKey = 0 }) {
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
           <div>
             <div style={{fontFamily:'var(--D)',fontSize:28,letterSpacing:'.04em'}}>📜 Pronos</div>
-            <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>J{journee.numero} · {deadlineFmt(journee)}</div>
+            <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>{libelleJournee(journee)} · {deadlineFmt(journee)}</div>
           </div>
           {existingProno && <span className="pill pill-g">✅ Envoyés</span>}
         </div>

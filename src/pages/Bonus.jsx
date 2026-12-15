@@ -1,3 +1,4 @@
+import { libelleJournee } from '../utils/libelleJournee'
 import { useState, useEffect } from 'react';
 import { collection, getDocs, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -382,7 +383,7 @@ function BonusContent({ refreshKey = 0 }) {
                             {label}
                           </span>
                           <span style={{ fontSize: 11, color: 'var(--tx3)', fontWeight: 700 }}>
-                            J{h.journee}
+                            {libelleJournee(h.journee)}
                           </span>
                         </div>
                         <div
