@@ -1,0 +1,147 @@
+.historique-saison {
+  margin: 14px 0 18px;
+}
+
+.historique-saison__en-tete,
+.historique-saison__general,
+.historique-saison__ouvrir {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.historique-saison__en-tete h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--tx);
+}
+
+.historique-saison button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.historique-saison__film,
+.historique-saison__ouvrir {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--a);
+}
+
+.historique-saison__film {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.historique-saison__frise {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 5px 2px 9px;
+}
+
+.historique-saison__frise button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--g-b);
+  border-radius: var(--Rs, 8px);
+  background: var(--bg2);
+  color: var(--tx2);
+}
+
+.historique-saison__frise button[aria-pressed='true'] {
+  border-color: var(--a);
+  color: var(--a);
+  font-weight: 800;
+}
+
+.historique-saison__carte {
+  padding: 14px 14px 0;
+  border: 1px solid var(--g-b);
+  border-radius: var(--R, 14px);
+  background: var(--bg2);
+  color: var(--tx);
+}
+
+.historique-saison__carte h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.historique-saison__chiffres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+  color: var(--tx2);
+}
+
+.historique-saison__chiffres dt {
+  font-size: 11px;
+}
+
+.historique-saison__chiffres dd {
+  margin: 2px 0 0;
+  color: var(--tx);
+  font-size: 23px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.historique-saison__general {
+  margin: 0;
+  padding-bottom: 10px;
+  color: var(--tx2);
+  font-size: 12px;
+}
+
+.historique-saison__ouvrir {
+  width: 100%;
+  padding: 0;
+  border-top: 1px solid var(--g-b);
+}
+
+.historique-saison__matchs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.historique-saison__matchs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 11px 0;
+  border-top: 1px solid var(--g-b);
+  font-size: 12px;
+}
+
+.historique-saison__affiche {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.historique-saison__affiche img {
+  flex-shrink: 0;
+}
+
+.historique-saison__score {
+  grid-column: 1;
+  color: var(--tx2);
+}
+
+.historique-saison__points {
+  grid-area: 1 / 2 / span 2;
+  color: var(--a);
+  white-space: nowrap;
+}
+
+.historique-saison__points[data-negatif='true'] {
+  color: var(--r);
+}

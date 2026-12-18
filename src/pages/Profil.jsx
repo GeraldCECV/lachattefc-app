@@ -10,6 +10,7 @@ import { db, auth } from '../firebase/config';
 import { CLUBS_L1_2627 } from '../firebase/constants';
 import JerseyAvatar from '../components/JerseyAvatar';
 import SeasonStory from '../components/SeasonStory';
+import HistoriqueSaison from '../components/HistoriqueSaison';
 import { useUser } from '../App';
 import ErrorBoundary from '../components/ErrorBoundary';
 import Sentry from '../sentry';
@@ -20,7 +21,7 @@ function ProfilContent({ refreshKey = 0 }) {
   const [stats, setStats] = useState(null);
   const [historique, setHistorique] = useState([]);
   const [seasonStory, setSeasonStory] = useState([]);
-  const [showSeasonStory, setShowSeasonStory] = useState(false);
+  const [journeeDuFilm, setJourneeDuFilm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [changingPwd, setChangingPwd] = useState(false);
   const [newPwd, setNewPwd] = useState('');
@@ -106,31 +107,35 @@ function ProfilContent({ refreshKey = 0 }) {
       // officiels déjà enregistrés dans chaque journée Firebase. Le rang suit
       // le classement général (gains cumulés ; la mise de 5 € est identique
       // pour tous à chaque journée finalisée et ne change donc pas l'ordre).
-      const cumulGains = Object.fromEntries(joueursData.map(joueur => [joueur.id, 0]));
-      const cumulPoints = Object.fromEntries(joueursData.map(joueur => [joueur.id, 0]));
-      const story = jSnap.docs
-        .map(jDoc => ({ id: jDoc.id, ...jDoc.data() }))
-        .filter(j => j.statut === 'resultats' && j.pointsJoueurs?.[user.uid] !== undefined)
-        .sort((a, b) => Number(a.numero) - Number(b.numero))
-        .map(j => {
-          joueursData.forEach(joueur => {
-            cumulGains[joueur.id] += Number(j.gainsJoueurs?.[joueur.id] || 0);
-            cumulPoints[joueur.id] += Number(j.pointsJoueurs?.[joueur.id] || 0);
-          });
-          const ordre = joueursData
-            .map(joueur => ({ id: joueur.id, gain: cumulGains[joueur.id], points: cumulPoints[joueur.id] }))
-            .sort((a, b) => b.gain - a.gain || b.points - a.points || a.id.localeCompare(b.id));
-          const moi = ordre.find(item => item.id === user.uid);
-          const rang = moi ? ordre.findIndex(item => item.gain === moi.gain) + 1 : null;
-          return {
-            numero: Number(j.numero),
-            rang,
-            points: cumulPoints[user.uid],
-            gain: cumulGains[user.uid],
-            pointsJournee: Number(j.pointsJoueurs?.[user.uid] || 0),
-            gainJournee: Number(j.gainsJoueurs?.[user.uid] || 0),
-          };
-        });
+      const finalisees = jSnap.docs
+        .map(jDoc => ({ ...jDoc.data(), id: jDoc.id }))
+        .filter(j => j.statut === 'resultats' && Object.keys(j.pointsJoueurs || {}).length > 0)
+        .sort((a, b) => Number(a.numero) - Number(b.numero));
+      const joueurs = joueursData.length
+        ? joueursData.map(joueur => joueur.id)
+        : [...new Set([user.uid, ...finalisees.flatMap(j => Object.keys(j.pointsJoueurs))])];
+      const cumulGains = Object.fromEntries(joueurs.map(id => [id, 0]));
+      let points = 0;
+      const story = finalisees.map(j => {
+        for (const id of joueurs) {
+          cumulGains[id] += Math.round((j.gainsJoueurs?.[id] ?? 0) * 100);
+        }
+        const pointsJournee = Number(j.pointsJoueurs[user.uid] ?? 0);
+        const absent = j.absJoueurs?.includes(user.uid) || j.pointsJoueurs[user.uid] === undefined;
+        points += pointsJournee;
+        return {
+          id: j.id,
+          type: j.type,
+          numero: Number(j.numero),
+          rang: 1 + Object.values(cumulGains).filter(gain => gain > cumulGains[user.uid]).length,
+          rangJournee: absent ? null : 1 + Object.values(j.pointsJoueurs).filter(score => score > pointsJournee).length,
+          absent,
+          points,
+          gain: cumulGains[user.uid] / 100,
+          pointsJournee,
+          gainJournee: Number(j.gainsJoueurs?.[user.uid] ?? 0),
+        };
+      });
       setSeasonStory(story);
 
       // Paris Annexe — isolé dans son propre try/catch : avant ce fix, une
@@ -781,32 +786,14 @@ function ProfilContent({ refreshKey = 0 }) {
           {/* STATS TAB - NEW */}
           {tab === 'stats' && (
             <div style={{ padding: '0 16px 40px' }}>
-              {seasonStory.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowSeasonStory(true)}
-                  className="btn"
-                  style={{
-                    width: '100%',
-                    marginTop: 14,
-                    minHeight: 58,
-                    border: '1px solid rgba(215,189,118,.38)',
-                    background: 'linear-gradient(135deg,rgba(215,189,118,.18),rgba(20,43,29,.9))',
-                    color: '#f3df9f',
-                    fontWeight: 900,
-                    letterSpacing: '.02em',
-                    boxShadow: '0 14px 34px rgba(0,0,0,.2)',
-                  }}
-                >
-                  🎬 Voir le film de ma saison
-                </button>
-              )}
-              {showSeasonStory && (
+              <HistoriqueSaison key={user?.uid} journees={seasonStory} joueurId={user?.uid} onVoirFilm={setJourneeDuFilm} />
+              {journeeDuFilm !== null && (
                 <SeasonStory
                   data={seasonStory}
                   player={profil}
                   club={clubCoeur}
-                  onClose={() => setShowSeasonStory(false)}
+                  journeeInitiale={journeeDuFilm}
+                  onClose={() => setJourneeDuFilm(null)}
                 />
               )}
               {(() => {
