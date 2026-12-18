@@ -29,7 +29,7 @@ export const BONUS_DEPART = {
 };
 
 // Barème des gains par journée (règlement Article 8) — 16 joueurs, pot 80€
-export const GAINS_BOXING_DAY = { 1: 26, 2: 20, 3: 15, 4: 11, 5: 8 };
+export const GAINS_BOXING_DAY = { 1: 12, 2: 9, 3: 7, 4: 4 };
 
 export const GAINS_JOURNEE = {
   1: 24,
@@ -90,3 +90,28 @@ export const POINTS = {
   // Seuil surprise
   seuilSurprise: 0.25,
 };
+
+export const miseJournee = (journee) => journee?.type === 'boxing-day' ? 2 : 5;
+
+export const miseCumulee = (joueur) => joueur?.misesTotal ?? (joueur?.journeesJouees ?? 0) * miseJournee();
+
+export function gainsBoxingDay(points) {
+  const classement = Object.entries(points).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const gains = {};
+  let premier = 0;
+  while (premier < classement.length) {
+    let fin = premier + 1;
+    while (fin < classement.length && classement[fin][1] === classement[premier][1]) fin++;
+    let centimes = 0;
+    for (let rang = premier + 1; rang <= fin; rang++) {
+      centimes += (GAINS_BOXING_DAY[rang] || 0) * 100;
+    }
+    const nombre = fin - premier;
+    for (let i = premier; i < fin; i++) {
+      gains[classement[i][0]] =
+        (Math.floor(centimes / nombre) + Number(i - premier < centimes % nombre)) / 100;
+    }
+    premier = fin;
+  }
+  return gains;
+}

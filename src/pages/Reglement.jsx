@@ -72,7 +72,7 @@ function ReglementContent() {
       </Section>
 
       <Section num="2" title="Pronostics">
-        <p style={{ marginBottom:10 }}>Chaque joueur mise <Strong>5€ par journée</Strong>.</p>
+        <p style={{ marginBottom:10 }}>Chaque joueur mise <Strong>5 € par journée de Ligue 1</Strong> et <Strong>2 € pour le Boxing Day</Strong>.</p>
         <Li>8 matchs L1 : victoire dom. (1), nul (N) ou victoire ext. (2)</Li>
         <Li>1 match à scorer choisi par le bureau</Li>
         <Li>1 affiche européenne (1N2) choisie par le bureau</Li>
@@ -136,7 +136,8 @@ function ReglementContent() {
         <div style={{ background:'rgba(251,191,36,.08)', border:'1px solid var(--a-b)', borderRadius:'var(--Rs)', padding:'10px 12px', fontSize:13 }}>
           🏆 Si un joueur a <Strong>tout bon</Strong> (bon score + au moins 1pt partout) → il rafle les <Strong>80€</Strong> !
         </div>
-        <p style={{ fontSize:12, color:'var(--tx3)', marginTop:10 }}>Mise totale par joueur : <Strong>177€</Strong> (5€ × 34 journées + 7€ tableau final) · Pot journée : <Strong>80€</Strong></p>
+        <p style={{ marginTop:10 }}><Strong>Boxing Day · 32 €</Strong> répartis entre les quatre premières places. 1er 12 €, 2e 9 €, 3e 7 € et 4e 4 €.</p>
+        <p style={{ fontSize:12, color:'var(--tx3)', marginTop:10 }}>Mise totale par joueur <Strong>179 €</Strong> (34 journées de Ligue 1 à 5 €, Boxing Day à 2 € et tableau final à 7 €)</p>
       </Section>
 
       <Section num="6" title="Soirée de clôture">
