@@ -485,8 +485,7 @@ function PronosContent({ refreshKey = 0 }) {
       <div className="scroll-area">
         <div style={{padding:'16px 20px 0'}}>
           <div style={{fontFamily:'var(--D)',fontSize:28,letterSpacing:'.04em',color:'var(--a)'}}>🎄 Boxing Day</div>
-          <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>26–27 décembre · 10 matchs à scorer · Pas de bonus</div>
-          <div style={{fontSize:13,color:'var(--tx2)',marginTop:4}}>Mise de 2 € · 32 € répartis entre les quatre premières places</div>
+          <div style={{fontSize:13,color:'var(--tx2)',marginTop:2}}>26 décembre · 10 matchs PL · Tous à scorer · Pas de bonus</div>
         </div>
         {saved && <div className="alert alert-g" style={{margin:'12px 16px 0'}}>✅ Pronos envoyés !</div>}
         {error && <div className="alert alert-r" style={{margin:'12px 16px 0'}}>❌ {error}</div>}

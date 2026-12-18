@@ -1,4 +1,3 @@
-import { miseCumulee } from '../firebase/constants';
 import { libelleJournee } from '../utils/libelleJournee'
 import { useState, useEffect } from 'react';
 import NotificationsProfil from '../components/NotificationsProfil';
@@ -73,7 +72,7 @@ function ProfilContent({ refreshKey = 0 }) {
           const classement = joueursSnap.docs
             .map(d => {
               const joueur = d.data();
-              const net = Math.round(((joueur.gainsTotal || 0) - miseCumulee(joueur)) * 100) / 100;
+              const net = Math.round(((joueur.gainsTotal || 0) - (joueur.journeesJouees || 0) * 5) * 100) / 100;
               return { id: d.id, net };
             })
             .sort((a, b) => b.net - a.net || a.id.localeCompare(b.id));
@@ -105,7 +104,7 @@ function ProfilContent({ refreshKey = 0 }) {
 
       // Film de saison : on reconstruit l'évolution à partir des résultats
       // officiels déjà enregistrés dans chaque journée Firebase. Le rang suit
-      // le classement général (gains cumulés ; la mise est identique
+      // le classement général (gains cumulés ; la mise de 5 € est identique
       // pour tous à chaque journée finalisée et ne change donc pas l'ordre).
       const cumulGains = Object.fromEntries(joueursData.map(joueur => [joueur.id, 0]));
       const cumulPoints = Object.fromEntries(joueursData.map(joueur => [joueur.id, 0]));
@@ -414,10 +413,10 @@ function ProfilContent({ refreshKey = 0 }) {
             {[
               { val: stats?.pointsTotal || 0, lbl: 'Points saison', color: 'var(--g)' },
               {
-                val: `${Math.round(((stats?.gainsTotal || 0) - miseCumulee(stats)) * 100) / 100}€`,
+                val: `${Math.round(((stats?.gainsTotal || 0) - (stats?.journeesJouees || 0) * 5) * 100) / 100}€`,
                 lbl: 'Gains nets',
                 color:
-                  (stats?.gainsTotal || 0) - miseCumulee(stats) >= 0
+                  (stats?.gainsTotal || 0) - (stats?.journeesJouees || 0) * 5 >= 0
                     ? 'var(--g)'
                     : 'var(--r)',
               },
@@ -817,7 +816,7 @@ function ProfilContent({ refreshKey = 0 }) {
                   const avg = played > 0 ? (total / played).toFixed(1) : '0.0';
                   const ranking = stats?.ranking;
                   const rankingTotal = stats?.rankingTotal;
-                  const plusValue = Math.round((total - miseCumulee(stats)) * 100) / 100;
+                  const plusValue = Math.round((total - played * 5) * 100) / 100;
                   const pointsTotal = stats?.pointsTotal || 0;
                   const absences = stats?.absences || 0;
 

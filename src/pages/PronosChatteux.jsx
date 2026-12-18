@@ -13,7 +13,7 @@ import JerseyAvatar from '../components/JerseyAvatar'
 import LiveDuel from '../components/LiveDuel'
 import { scenariosLive } from '../utils/liveDuel'
 import ErrorBoundary from '../components/ErrorBoundary'
-import { gainsBoxingDay, GAINS_JOURNEE } from '../firebase/constants'
+import { GAINS_BOXING_DAY, GAINS_JOURNEE } from '../firebase/constants'
 import { LIVE_ORDER, trierMatchsLive } from '../utils/liveMatchOrder'
 import { coteEvenement, libelleMinuteEvenement } from '../utils/matchEvents'
 
@@ -751,18 +751,14 @@ function PronosChatteuxContent({ active = true, journeeRecap, rendreRecap }) {
   })).sort((a, b) => b.pointsProvisoires - a.pointsProvisoires || (a.nom || '').localeCompare(b.nom || ''))
 
   const gainsProvisoires = {}
-  if (calculProvisoireActif && journee.type === 'boxing-day') {
-    const pointsDesParticipants = Object.fromEntries(
-      pointsProvisoires.filter(joueur => pronos[joueur.id]).map(joueur => [joueur.id, joueur.pointsProvisoires])
-    )
-    Object.assign(gainsProvisoires, journee.statut === 'resultats' ? journee.gainsJoueurs : gainsBoxingDay(pointsDesParticipants))
-  } else if (calculProvisoireActif) {
+  const baremeGains = journee.type === 'boxing-day' ? GAINS_BOXING_DAY : GAINS_JOURNEE
+  if (calculProvisoireActif) {
     let index = 0
     while (index < pointsProvisoires.length) {
       let finEgalite = index + 1
       while (finEgalite < pointsProvisoires.length && pointsProvisoires[finEgalite].pointsProvisoires === pointsProvisoires[index].pointsProvisoires) finEgalite++
       let enveloppe = 0
-      for (let place = index + 1; place <= finEgalite; place++) enveloppe += GAINS_JOURNEE[place] || 0
+      for (let place = index + 1; place <= finEgalite; place++) enveloppe += baremeGains[place] || 0
       const gain = Math.round((enveloppe / (finEgalite - index)) * 100) / 100
       for (let position = index; position < finEgalite; position++) gainsProvisoires[pointsProvisoires[position].id] = gain
       index = finEgalite

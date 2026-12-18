@@ -17,7 +17,7 @@ import {
   joueurADevineIssue,
 } from '../scoring';
 
-import { gainsBoxingDay, GAINS_JOURNEE, miseCumulee, miseJournee } from '../firebase/constants';
+import { GAINS_BOXING_DAY, GAINS_JOURNEE } from '../firebase/constants';
 
 const COLORS = [
   ['rgba(255,215,0,.14)', '#FFD700'],
@@ -247,9 +247,7 @@ function ClassementContent({ onNavigate }) {
         ['FINISHED', 'IN_PLAY', 'PAUSED'].includes(r?.status)
       );
       const gains = {};
-      if (auMoinsUnMatch && data.type === 'boxing-day') {
-        Object.assign(gains, data.statut === 'resultats' ? data.gainsJoueurs : gainsBoxingDay(pointsParJoueur));
-      } else if (auMoinsUnMatch) {
+      if (auMoinsUnMatch) {
         const classement = Object.entries(pointsParJoueur).sort((a, b) => b[1] - a[1]);
         let i = 0;
         while (i < classement.length) {
@@ -257,7 +255,8 @@ function ClassementContent({ onNavigate }) {
           let j = i;
           while (j < classement.length && classement[j][1] === pts) j++;
           let gainPartage = 0;
-          for (let r = i + 1; r <= j; r++) gainPartage += GAINS_JOURNEE[r] || 0;
+          const bareme = data.type === 'boxing-day' ? GAINS_BOXING_DAY : GAINS_JOURNEE;
+          for (let r = i + 1; r <= j; r++) gainPartage += bareme[r] || 0;
           const gainParJoueur = Math.round((gainPartage / (j - i)) * 100) / 100;
           for (let k = i; k < j; k++) gains[classement[k][0]] = gainParJoueur;
           i = j;
@@ -282,7 +281,7 @@ function ClassementContent({ onNavigate }) {
       // champs stockés incluent déjà cette journée — on n'additionne alors plus
       // rien pour éviter un double comptage.
       // IMPORTANT : une journée simplement ouverte aux pronostics ne doit pas
-      // encore être déduite des gains. Elle compte seulement après sa deadline, même si le
+      // encore coûter 5 €. Elle compte seulement après sa deadline, même si le
       // cron n'a pas encore eu le temps de passer son statut à "fermee".
       const deadlineMs = data.deadline?.toMillis?.()
         ?? (data.deadline?.seconds ? data.deadline.seconds * 1000 : null);
@@ -296,18 +295,17 @@ function ClassementContent({ onNavigate }) {
           return {
             ...j,
             gainsTotal: (j.gainsTotal || 0) + (enJeu ? gains[j.id] || 0 : 0),
-            misesTotal: miseCumulee(j) + miseJournee(data),
             journeesJouees: (j.journeesJouees || 0) + 1, // Tous les joueurs comptent pour cette journée (présents ou absents)
           };
         });
         setClassG(
           applyDenseRank(
             classGLive.sort((a, b) => {
-              const netA = (a.gainsTotal || 0) - miseCumulee(a);
-              const netB = (b.gainsTotal || 0) - miseCumulee(b);
+              const netA = (a.gainsTotal || 0) - (a.journeesJouees || 0) * 5;
+              const netB = (b.gainsTotal || 0) - (b.journeesJouees || 0) * 5;
               return netB - netA;
             }),
-            (j) => (j.gainsTotal || 0) - miseCumulee(j)
+            (j) => (j.gainsTotal || 0) - (j.journeesJouees || 0) * 5
           )
         );
       } else {
@@ -317,11 +315,11 @@ function ClassementContent({ onNavigate }) {
         setClassG(
           applyDenseRank(
             Object.values(map).sort((a, b) => {
-              const netA = (a.gainsTotal || 0) - miseCumulee(a);
-              const netB = (b.gainsTotal || 0) - miseCumulee(b);
+              const netA = (a.gainsTotal || 0) - (a.journeesJouees || 0) * 5;
+              const netB = (b.gainsTotal || 0) - (b.journeesJouees || 0) * 5;
               return netB - netA;
             }),
-            (j) => (j.gainsTotal || 0) - miseCumulee(j)
+            (j) => (j.gainsTotal || 0) - (j.journeesJouees || 0) * 5
           )
         );
       }
@@ -338,11 +336,11 @@ function ClassementContent({ onNavigate }) {
         setClassG(
           applyDenseRank(
             Object.values(map).sort((a, b) => {
-              const netA = (a.gainsTotal || 0) - miseCumulee(a);
-              const netB = (b.gainsTotal || 0) - miseCumulee(b);
+              const netA = (a.gainsTotal || 0) - (a.journeesJouees || 0) * 5;
+              const netB = (b.gainsTotal || 0) - (b.journeesJouees || 0) * 5;
               return netB - netA;
             }),
-            (j) => (j.gainsTotal || 0) - miseCumulee(j)
+            (j) => (j.gainsTotal || 0) - (j.journeesJouees || 0) * 5
           )
         );
 
@@ -361,11 +359,11 @@ function ClassementContent({ onNavigate }) {
             setClassG(
               applyDenseRank(
                 Object.values(map).sort((a, b) => {
-                  const netA = (a.gainsTotal || 0) - miseCumulee(a);
-                  const netB = (b.gainsTotal || 0) - miseCumulee(b);
+                  const netA = (a.gainsTotal || 0) - (a.journeesJouees || 0) * 5;
+                  const netB = (b.gainsTotal || 0) - (b.journeesJouees || 0) * 5;
                   return netB - netA;
                 }),
-                (j) => (j.gainsTotal || 0) - miseCumulee(j)
+                (j) => (j.gainsTotal || 0) - (j.journeesJouees || 0) * 5
               )
             );
             recalc();
@@ -983,7 +981,7 @@ function ClassementContent({ onNavigate }) {
         ) : (
           classG.map((j, i) => {
             const penalite = journee?.penalites?.[j.id] || 0;
-            const net = Math.round(((j.gainsTotal || 0) - miseCumulee(j)) * 100) / 100;
+            const net = Math.round(((j.gainsTotal || 0) - (j.journeesJouees || 0) * 5) * 100) / 100;
             return (
               <PlayerRow
                 key={j.id}
